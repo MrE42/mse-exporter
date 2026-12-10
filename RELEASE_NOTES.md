@@ -1,12 +1,10 @@
-﻿# 0.1.1
+﻿# 0.1.2
 
-Fixes rendering resolution and linked MPC card faces.
+- TTS linked fronts and backs now export as one card with state 2 for the reverse, matching the MTG Deluxe Table importer. Either selected face includes the pair once.
+- Each state has its own name, rules, stats, image and card ID, with the same shared card back. Table scripts can detect and switch the states.
+- Landscape faces rotate counterclockwise into portrait sheet cells instead of being letterboxed. Rotate the physical card in TTS to read it horizontally.
+- Fix DPI-sensitive image loading that could clip 300-dpi PNGs.
 
-- Respect MSE image-export scaling instead of using low-resolution template dimensions. This applies to TTS and MPC renders.
-- Recognize explicit Front Face/Back Face links for MPC. Selecting either face includes the pair once, even if both are selected.
-- Keep a side-by-side linked render plus the individual original faces. Map both set indices and names in export metadata.
-- Preserve a linked back when a shared back is supplied, and report inconsistent links instead of silently pairing incorrectly.
+Validated multi-page and single-card state JSON, IDs, metadata, rotation, and both export paths using a 15-entry set. Source set and MSE settings remain unchanged. Live TTS gameplay has not been tested.
 
-Verified both export paths using a 15-entry set with a landscape Battle and portrait back. MSE settings and source set hashes remain unchanged. Native MPC output still requires no Python.
-
-Download and extract the Windows ZIP, then run TtsDeckApp.exe. Requires .NET Framework 4.8 and a compatible modern MSE installation. The executable is unsigned.
+Use Add deck to TTS and Objects > Saved Objects to retain states and metadata. Importing only the sheet cannot restore states. Extract the Windows ZIP and run TtsDeckApp.exe; no Python required.

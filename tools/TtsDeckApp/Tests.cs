@@ -66,6 +66,21 @@ class Tests {
             decoded=new JavaScriptSerializer().Deserialize<Dictionary<string,object>>(File.ReadAllText(json));
             Check((string)((Dictionary<string,object>)((System.Collections.IList)decoded["ObjectStates"])[0])["Name"]=="CardCustom","Single card must not be a one-card deck");
             Console.WriteLine("PASS: 70-card metadata, page/card IDs, reserved slots, Unicode/quotes/newlines, table conventions and single-card JSON.");
+            pages[0].AlternateFace=sheet;pages[0].Alternates=new CardInfo[69];pages[0].Alternates[68]=creature;
+            DeckJson.Write(json,"States",pages,blue);
+            decoded=new JavaScriptSerializer().Deserialize<Dictionary<string,object>>(File.ReadAllText(json));
+            deck=(Dictionary<string,object>)((System.Collections.IList)decoded["ObjectStates"])[0];
+            children=(System.Collections.IList)deck["ContainedObjects"];
+            var front=(Dictionary<string,object>)children[68];
+            var reverse=(Dictionary<string,object>)((Dictionary<string,object>)front["States"])["2"];
+            Check(children.Count==70 && (string)reverse["Nickname"]==creature.Nickname && (string)reverse["Description"]==creature.Description,"Linked state metadata/count");
+            int reverseId=(int)reverse["CardID"];
+            Check(reverseId!=(int)((Dictionary<string,object>)children[69])["CardID"] && reverseId%100==68,"Alternate ID collision/slot");
+            Check(((Dictionary<string,object>)reverse["CustomDeck"]).ContainsKey((reverseId/100).ToString()),"Alternate texture definition");
+            DeckJson.Write(json,"Single linked",new List<DeckPage>{new DeckPage{Grid=grid,Face=sheet,AlternateFace=sheet,Cards=new[]{example},Alternates=new[]{creature}}},blue);
+            decoded=new JavaScriptSerializer().Deserialize<Dictionary<string,object>>(File.ReadAllText(json));
+            Check(((Dictionary<string,object>)((System.Collections.IList)decoded["ObjectStates"])[0]).ContainsKey("States"),"Single linked card lost reverse");
+            Console.WriteLine("PASS: alternate-state metadata, multi-page IDs, slot alignment and single linked card.");
             NativeMpcTests.Run(root);
             Application.EnableVisualStyles();
             using(var form=new MainForm(null)) {
@@ -80,7 +95,7 @@ class Tests {
                 var set=Engine.Inspect(args[1],args[2],CancellationToken.None,Console.WriteLine);
                 Console.WriteLine("Loaded "+set.Names.Length+" cards: "+string.Join(", ",set.Names));
                 string folder=Engine.Export(args[1],set,Enumerable.Range(0,set.Names.Length).ToArray(),root,blue,0,0,CancellationToken.None,Console.WriteLine);
-                Check(Directory.GetFiles(Path.Combine(folder,"renders"),"*.png").Length==set.Names.Length,"Render count");
+                Check(Directory.GetFiles(Path.Combine(folder,"renders"),"card-*.png").Length==set.Names.Length,"Render count");
                 Check(Directory.GetFiles(folder,"tts-sheet-*.png").Length==(set.Names.Length+68)/69,"Sheet count");
                 Check(!File.Exists(Path.Combine(folder,"renders","input.mse-set")),"Snapshot was not cleaned");
                 string exported=File.ReadAllText(Path.Combine(folder,"deck.json"));

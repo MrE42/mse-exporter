@@ -32,7 +32,7 @@ namespace TtsDeckApp {
         }
         static void Composite(string front,string back,string destination) {
             using(var a=Image.FromFile(front))using(var b=Image.FromFile(back))using(var canvas=new Bitmap(a.Width+b.Width+2,Math.Max(a.Height,b.Height),PixelFormat.Format32bppArgb)) {
-                using(var g=Graphics.FromImage(canvas)) {g.Clear(Color.Transparent);g.DrawImageUnscaled(a,0,0);g.DrawImageUnscaled(b,a.Width+2,0);}
+                using(var g=Graphics.FromImage(canvas)) {g.Clear(Color.Transparent);g.DrawImage(a,new Rectangle(0,0,a.Width,a.Height),0,0,a.Width,a.Height,GraphicsUnit.Pixel);g.DrawImage(b,new Rectangle(a.Width+2,0,b.Width,b.Height),0,0,b.Width,b.Height,GraphicsUnit.Pixel);}
                 canvas.Save(destination,ImageFormat.Png);
             }
         }

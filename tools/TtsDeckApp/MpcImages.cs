@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Imaging;
@@ -13,7 +13,7 @@ namespace TtsDeckApp {
         public MpcImage(int width,int height) {Width=width;Height=height;Pixels=new byte[checked(width*height*4)];}
         public static MpcImage Load(string file) {
             using(var source=new Bitmap(file)) using(var bitmap=new Bitmap(source.Width,source.Height,PixelFormat.Format32bppArgb)) {
-                using(var g=Graphics.FromImage(bitmap)) {g.CompositingMode=System.Drawing.Drawing2D.CompositingMode.SourceCopy;g.DrawImageUnscaled(source,0,0);}
+                using(var g=Graphics.FromImage(bitmap)) {g.CompositingMode=System.Drawing.Drawing2D.CompositingMode.SourceCopy;g.DrawImage(source,new Rectangle(0,0,source.Width,source.Height),0,0,source.Width,source.Height,GraphicsUnit.Pixel);}
                 var result=new MpcImage(bitmap.Width,bitmap.Height);
                 var bits=bitmap.LockBits(new Rectangle(0,0,bitmap.Width,bitmap.Height),ImageLockMode.ReadOnly,PixelFormat.Format32bppArgb);
                 try {for(int y=0;y<result.Height;y++) Marshal.Copy(IntPtr.Add(bits.Scan0,y*bits.Stride),result.Pixels,y*result.Width*4,result.Width*4);}
@@ -52,7 +52,7 @@ namespace TtsDeckApp {
             if(gaps==1) return new[]{Crop(0,0,start,Height).TrimAlpha(),Crop(end,0,Width-end,Height).TrimAlpha()};
             return new[]{this};
         }
-        MpcImage RotateCounterclockwise() {
+        public MpcImage RotateCounterclockwise() {
             var result=new MpcImage(Height,Width);
             for(int y=0;y<Height;y++) for(int x=0;x<Width;x++) Buffer.BlockCopy(Pixels,(y*Width+x)*4,result.Pixels,((Width-1-x)*Height+y)*4,4);
             return result;

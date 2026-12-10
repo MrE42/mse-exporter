@@ -25,6 +25,9 @@ static class NativeMpcTests {
   for(int y=0;y<1122;y++)for(int x=0;x<36;x++)for(int c=0;c<3;c++)Check(prepared.Pixels[(y*822+x)*4+c]==prepared.Pixels[(y*822+36)*4+c],"Replicated bleed");
   using(var bitmap=new Bitmap(Path.Combine(root,"native-mpc.png")))Check(Math.Abs(bitmap.HorizontalResolution-300)<0.1,"300 DPI");
   var land=Solid(210,150,255,0,0);for(int y=0;y<150;y++)for(int x=105;x<210;x++){int p=(y*210+x)*4;land.Pixels[p]=255;land.Pixels[p+2]=0;}
+  string landscapeFile=Path.Combine(root,"landscape.png"),portraitFile=Path.Combine(root,"portrait.png");land.Save(landscapeFile);
+  Check(Engine.NormalizeFace(landscapeFile,portraitFile),"Landscape classification");
+  var portrait=MpcImage.Load(portraitFile);Check(portrait.Width==150 && portrait.Height==210 && portrait.Pixels[0]==255 && portrait.Pixels[(209*150)*4+2]==255,"TTS full-bleed CCW rotation");
   land=land.Prepare(CancellationToken.None);Check(land.Pixels[(100*822+400)*4]==255 && land.Pixels[(1000*822+400)*4+2]==255,"Landscape CCW rotation");
   var pair=new MpcImage(310,210);var left=Solid(150,210,255,0,0);var right=Solid(150,210,0,0,255);
   for(int y=0;y<210;y++){Buffer.BlockCopy(left.Pixels,y*600,pair.Pixels,y*1240,600);Buffer.BlockCopy(right.Pixels,y*600,pair.Pixels,y*1240+640,600);}

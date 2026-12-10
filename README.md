@@ -43,6 +43,8 @@ The app is built with the Windows .NET Framework C# compiler. No NuGet restore o
 
 The app invokes MSE's raw CLI against a temporary copy of the saved set. It does not install templates or modify MSE, the source set, or settings. It stops only its own background MSE worker after rendering to prevent normal shutdown from rewriting `mse.config`.
 
-MSE template/script errors can still prevent a set from loading. Use an MSE installation compatible with that set. The current version accepts packed `.mse-set` files. TTS exports do not automatically pair double-faced backs; MPC exports do split supported linked composites. Live gameplay integration is not covered by automated tests.
+MSE template/script errors can still prevent a set from loading. Use an MSE installation compatible with that set. The current version accepts packed `.mse-set` files. TTS pairs linked faces as alternate states; MPC pairs them as front/back print files. Live gameplay integration is not covered by automated tests.
 
 MIT licensed. The MPC conversion originated in MrE42's supplied converter and was ported to native C#. The original algorithm is retained under `reference/` for comparison only and is never bundled or executed by the app. This project is independent of Magic Set Editor, Tabletop Simulator, MakePlayingCards, and Wizards of the Coast.
+
+Linked TTS cards follow MTG Deluxe Table's importer: the reverse is state 2 with its own image and metadata, and both states retain the shared card back. Selecting either face includes the pair once. Landscape faces rotate counterclockwise to fill portrait cells; rotate the card on the table to read it. Use the saved deck JSON to retain states. Sheet-only import contains fronts only.

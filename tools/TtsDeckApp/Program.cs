@@ -45,7 +45,7 @@ namespace TtsDeckApp {
             grid.Items.AddRange(new object[]{"Automatic — best fit per sheet","10 columns × 7 rows","3 columns × 3 rows"}); grid.SelectedIndex=0;
             export.Text="Export TTS sheets";
             var footer=new FlowLayoutPanel {AutoSize=true,Dock=DockStyle.Fill}; footer.Controls.Add(grid); footer.Controls.Add(export); footer.Controls.Add(mpc); footer.Controls.Add(cancel); footer.Controls.Add(install); layout.Controls.Add(footer);
-            layout.Controls.Add(new Label {AutoSize=true,Dock=DockStyle.Fill,Text="TTS: sheets up to 4096 px; no shared back uses black. Grid and symbol cleanup apply to TTS only.\nMPC: 822 × 1122 PNGs at 300 dpi; selecting either linked face includes the pair once."});
+            layout.Controls.Add(new Label {AutoSize=true,Dock=DockStyle.Fill,Text="TTS: linked faces use states; landscape faces rotate to fill cards. Grid and cleanup apply to TTS only.\nMPC: 822 × 1122 PNGs at 300 dpi; selecting either linked face includes the pair once."});
             layout.Controls.Add(status);
             for(int i=0;i<layout.Controls.Count;i++) layout.RowStyles.Add(new RowStyle(i==cardRow ? SizeType.Percent : SizeType.AutoSize,i==cardRow ? 100 : 0));
             output.Text=Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);

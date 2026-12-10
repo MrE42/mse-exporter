@@ -125,6 +125,11 @@ namespace TtsDeckApp {
             if(best==null) throw new ArgumentException("Cards do not fit the chosen grid.");
             return best;
         }
+        public static bool NormalizeFace(string source,string destination) {
+            var image=MpcImage.Load(source);
+            if(image.Width>image.Height) { image.RotateCounterclockwise().Save(destination); return true; }
+            File.Copy(source,destination);return false;
+        }
         static void Draw(Graphics g, Image image, Rectangle cell) {
             double scale=Math.Min((double)cell.Width/image.Width,(double)cell.Height/image.Height);
             int w=Math.Max(1,(int)Math.Round(image.Width*scale)), h=Math.Max(1,(int)Math.Round(image.Height*scale));
@@ -163,20 +168,26 @@ namespace TtsDeckApp {
             try {
                 File.Copy(set.Path,snapshot);
                 if(Hash(snapshot)!=set.Hash) throw new IOException("The set changed since loading. Load it again before exporting.");
-                var files=new List<string>(); var warnings=new List<string>(); var metadata=new List<CardInfo>();
+                var files=new List<string>(); var alternateFiles=new List<string>(); var alternates=new List<CardInfo>(); var warnings=new List<string>(); var metadata=new List<CardInfo>(); MpcCard[] plan;
                 using(var renderer=new Renderer(exe,work,token)) {
                     renderer.Load(snapshot);
                     if(renderer.Count()!=set.Names.Length) throw new IOException("Card count changed. Reload the set.");
-                    for(int n=0;n<indices.Length;n++) {
-                        report("Rendering " + (n+1) + " / " + indices.Length + ": " + set.Names[indices[n]]);
+                    plan=MpcExport.Plan(set,indices,renderer.LinkedFace);
+                    for(int n=0;n<plan.Length;n++) {
+                        var item=plan[n];report("Rendering " + (n+1) + " / " + plan.Length + ": " + item.name);
                         string filename="card-"+n.ToString("D6")+".png";
-                        renderer.Render(indices[n],filename);
-                        var cardInfo=CardInfo.Read(renderer,indices[n]);
-                        cardInfo.RemoveDecorations=removeDecorations;
-                        metadata.Add(cardInfo);
-                        string path=Path.Combine(work,filename);
-                        using(var check=Image.FromFile(path)) { if(check.Width<1) throw new IOException("Empty render."); }
-                        files.Add(path);
+                        renderer.Render(item.index,filename);
+                        var cardInfo=CardInfo.Read(renderer,item.index);cardInfo.RemoveDecorations=removeDecorations;
+                        string path=Path.Combine(work,filename),normalized=Path.Combine(work,"sheet-"+filename);
+                        cardInfo.Landscape=NormalizeFace(path,normalized);metadata.Add(cardInfo);files.Add(normalized);
+                        CardInfo alternate=null;string alternatePath=null;
+                        if(item.back_index>=0) {
+                            string alt="card-"+n.ToString("D6")+"-back.png";renderer.Render(item.back_index,alt);
+                            alternate=CardInfo.Read(renderer,item.back_index);alternate.RemoveDecorations=removeDecorations;
+                            alternatePath=Path.Combine(work,"sheet-"+alt);
+                            alternate.Landscape=NormalizeFace(Path.Combine(work,alt),alternatePath);
+                        }
+                        alternates.Add(alternate);alternateFiles.Add(alternatePath);
                     }
                     warnings.AddRange(renderer.Warnings);
                 }
@@ -198,13 +209,19 @@ namespace TtsDeckApp {
                     Grid grid=ChooseGrid(part.Length,ratio,columns,rows);
                     string filename="tts-sheet-"+page.ToString("D3")+".png";
                     Sheet(part,sharedBack,grid,Path.Combine(folder,filename));
-                    pages.Add(new DeckPage {Grid=grid,Face=Path.Combine(folder,filename),Cards=metadata.Skip(start).Take(part.Length).ToArray()});
+                                        string alternateSheet=null;
+                    var alternateCards=alternates.Skip(start).Take(part.Length).ToArray();
+                    if(alternateCards.Any(c=>c!=null)) {
+                        alternateSheet=Path.Combine(folder,"tts-states-"+page.ToString("D3")+".png");
+                        Sheet(alternateFiles.Skip(start).Take(part.Length).Select(p=>p??sharedBack).ToArray(),sharedBack,grid,alternateSheet);
+                    }
+                    pages.Add(new DeckPage {Grid=grid,Face=Path.Combine(folder,filename),Cards=metadata.Skip(start).Take(part.Length).ToArray(),AlternateFace=alternateSheet,Alternates=alternateCards});
                     settings.AppendLine(filename+": Width "+grid.Columns+", Height "+grid.Rows+", Number "+part.Length+" ("+grid.Width+" x "+grid.Height+" px)");
-                    for(int i=0;i<part.Length;i++) settings.AppendLine("  "+(i+1)+". "+set.Names[indices[start+i]]);
+                    for(int i=0;i<part.Length;i++) settings.AppendLine("  "+(i+1)+". "+metadata[start+i].Name);
                     settings.AppendLine();
                 }
                 DeckJson.Write(Path.Combine(folder,"deck.json"),title,pages,sharedBack);
-                settings.Insert(0,"IMPORT WITH CARD INFORMATION\r\nUse the app's Add deck to TTS button, then Objects > Saved Objects in TTS.\r\nThis imports deck.json, including card names and descriptions.\r\nKeep this export folder: the deck references its images.\r\nBefore multiplayer, use Cloud Manager > Upload All, then save the deck/table again.\r\nA plain Custom Deck image import cannot carry descriptions.\r\n\r\n");
+                settings.Insert(0,"IMPORT WITH CARD INFORMATION\r\nUse the app's Add deck to TTS button, then Objects > Saved Objects in TTS.\r\nThis imports deck.json, including card names and descriptions.\r\nKeep this export folder: the deck references its images.\r\nBefore multiplayer, use Cloud Manager > Upload All, then save the deck/table again.\r\nLinked cards use state 1/front and state 2/reverse, with the same shared card back. Select either face to include the pair once. Landscape images rotate counterclockwise to fill portrait cells; rotate the card on the table to read them. A plain Custom Deck image import cannot carry descriptions or alternate states.\r\n\r\n");
                 if(warnings.Count>0) { settings.AppendLine("MSE warnings (review before using the sheets):"); foreach(string warning in warnings) settings.AppendLine(warning); }
                 File.WriteAllText(Path.Combine(folder,"TTS-import-settings.txt"),settings.ToString());
                 return folder;

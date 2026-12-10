@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -9,7 +9,7 @@ using System.Web.Script.Serialization;
 namespace TtsDeckApp {
     public sealed class CardInfo {
         public string Name, Type, ManaCost, Cmc, Rules, Power, Toughness, Loyalty, Flavor;
-        public bool RemoveDecorations;
+        public bool RemoveDecorations, Landscape;
         // Deliberately retain ordinary quotes, rules punctuation, math, mana braces,
         // Unicode letters and TTS BBCode. An ASCII-only filter would change rules.
         public static string StripDecorations(string text) {
@@ -36,7 +36,7 @@ namespace TtsDeckApp {
             }
         }
     }
-    public sealed class DeckPage {public Grid Grid; public string Face; public CardInfo[] Cards;}
+    public sealed class DeckPage {public Grid Grid; public string Face, AlternateFace; public CardInfo[] Cards, Alternates;}
     public static class DeckJson {
         static Dictionary<string,object> Obj(string kind,string name,string description) {
             return new Dictionary<string,object> {
@@ -54,12 +54,24 @@ namespace TtsDeckApp {
                 var definition=new {FaceURL=Path.GetFullPath(page.Face).Replace('\\','/'),BackURL=Path.GetFullPath(back).Replace('\\','/'),
                     NumWidth=page.Grid.Columns,NumHeight=page.Grid.Rows,BackIsHidden=true,UniqueBack=false,Type=0};
                 string key=group.ToString(); definitions.Add(key,definition);
+                string alternateKey=(group+1).ToString();
+                object alternateDefinition=null;
+                if(page.AlternateFace!=null) {
+                    alternateDefinition=new {FaceURL=Path.GetFullPath(page.AlternateFace).Replace('\\','/'),BackURL=Path.GetFullPath(back).Replace('\\','/'),NumWidth=page.Grid.Columns,NumHeight=page.Grid.Rows,BackIsHidden=true,UniqueBack=false,Type=0};
+                    definitions.Add(alternateKey,alternateDefinition);
+                }
                 for(int i=0;i<page.Cards.Length;i++) {
                     int id=group*100+i; ids.Add(id);
                     var card=Obj("CardCustom",page.Cards[i].Nickname,page.Cards[i].Description);
-                    card.Add("CardID",id); card.Add("CustomDeck",new Dictionary<string,object>{{key,definition}}); cards.Add(card);
+                    card.Add("CardID",id); card.Add("CustomDeck",new Dictionary<string,object>{{key,definition}});                     if(page.Alternates!=null && page.Alternates[i]!=null) {
+                        var reverse=Obj("CardCustom",page.Alternates[i].Nickname,page.Alternates[i].Description);
+                        reverse.Add("CardID",(group+1)*100+i);
+                        reverse.Add("CustomDeck",new Dictionary<string,object>{{alternateKey,alternateDefinition}});
+                        card.Add("States",new Dictionary<string,object>{{"2",reverse}});
+                    }
+                    cards.Add(card);
                 }
-                group++;
+                group+=2;
             }
             if(cards.Count==0) throw new ArgumentException("Empty deck.");
             Dictionary<string,object> result;
