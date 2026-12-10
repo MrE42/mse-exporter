@@ -77,7 +77,7 @@ The **Export MPC images** button runs the supplied conversion algorithm ported t
 
 Outputs are individual 822 × 1122 RGB PNGs at 300 dpi, including 36 px bleed.
 The converter cleans white corner fringes, rotates landscape faces counterclockwise
-with an extra inset, and splits linked renders with exactly one transparent divider.
+with an extra inset, and pairs explicitly linked front/back faces. Selecting either face includes the pair once. Original faces and a side-by-side composite are retained in `renders`.
 `face-map.json` lists the set index, card name, front file and back file when present.
 A linked back takes priority over a shared back. Duplicate names remain separate.
 The `renders` folder retains the original MSE exports. Grid and symbol-cleanup

@@ -1,13 +1,12 @@
-# 0.1.0
+﻿# 0.1.1
 
-First public Windows release of MSE Exporter.
+Fixes rendering resolution and linked MPC card faces.
 
-- Read saved MSE sets and select cards using your existing MSE installation.
-- Export TTS sheets and saved deck objects with names, rules and bold stats.
-- Choose an export/deck name and optionally remove decorative text symbols.
-- Native C# MPC conversion: 822 × 1122 RGB PNGs, 300 dpi, bleed, corner cleanup, landscape rotation and linked-face mapping.
-- No Python or Pillow runtime; no changes to MSE or source sets.
+- Respect MSE image-export scaling instead of using low-resolution template dimensions. This applies to TTS and MPC renders.
+- Recognize explicit Front Face/Back Face links for MPC. Selecting either face includes the pair once, even if both are selected.
+- Keep a side-by-side linked render plus the individual original faces. Map both set indices and names in export metadata.
+- Preserve a linked back when a shared back is supplied, and report inconsistent links instead of silently pairing incorrectly.
 
-Download and extract the Windows ZIP, then run TtsDeckApp.exe. Requires .NET Framework 4.8 and a compatible MSE installation with your templates/fonts. The executable is unsigned.
+Verified both export paths using a 15-entry set with a landscape Battle and portrait back. MSE settings and source set hashes remain unchanged. Native MPC output still requires no Python.
 
-MPC output requires visual review before printing. TTS double-faced back pairing and live gameplay verification are not included. Template errors from MSE are reported rather than repaired.
+Download and extract the Windows ZIP, then run TtsDeckApp.exe. Requires .NET Framework 4.8 and a compatible modern MSE installation. The executable is unsigned.

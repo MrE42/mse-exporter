@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Drawing;
 using System.IO;
 using System.Threading;
@@ -9,6 +9,13 @@ static class NativeMpcTests {
   var im=new MpcImage(w,h);for(int i=0;i<im.Pixels.Length;i+=4){im.Pixels[i]=b;im.Pixels[i+1]=g;im.Pixels[i+2]=r;im.Pixels[i+3]=255;}return im;
  }
  public static void Run(string root) {
+  var set=new SetInfo{Names=new[]{"Front","Back","Front"}};
+  Func<int,bool,int> links=(i,f)=>f?(i==1?0:-1):(i==0?1:-1);
+  var plan=MpcExport.Plan(set,new[]{1,2,0},links);
+  Check(plan.Length==2 && plan[0].index==0 && plan[0].back_index==1 && plan[1].index==2,"Pair deduplication/order with duplicate names");
+  Check(MpcExport.Plan(set,new[]{0},links)[0].back_index==1,"Front-only selection includes back");
+  Check(MpcExport.Plan(set,new[]{1},links)[0].index==0,"Back-only selection includes front");
+  bool invalid=false;try{MpcExport.Plan(set,new[]{0},(i,f)=>f?-1:1);}catch(IOException){invalid=true;}Check(invalid,"Reject inconsistent links");
   var card=Solid(150,210,90,40,120);
   for(int y=0;y<5;y++)for(int x=0;x<5-y;x++)for(int c=0;c<3;c++)card.Pixels[(y*150+x)*4+c]=255;
   card.Save(Path.Combine(root,"native-source.png"));

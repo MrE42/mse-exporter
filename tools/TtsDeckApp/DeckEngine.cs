@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
@@ -65,11 +65,16 @@ namespace TtsDeckApp {
             try { return new JavaScriptSerializer().Deserialize<string>(text); }
             catch { return text.Trim('"'); }
         }
+        public int LinkedFace(int index, bool front) {
+            string function=front?"get_front_face":"get_back_face";
+            string value=Command("linked := "+function+"(set.cards."+index+"); if linked == nil then -1 else position(of: linked, in: set.cards)").Trim();
+            return int.Parse(value);
+        }
         public void Render(int index, string filename) {
             // Only an internally generated basename is interpolated into MSE script.
             if(filename != Path.GetFileName(filename) || filename.Any(c => !char.IsLetterOrDigit(c) && c!='-' && c!='.'))
                 throw new ArgumentException("Invalid render filename.");
-            Command("write_image_file(set.cards." + index + ", file: \"" + filename + "\")");
+            Command("write_image_file(set.cards." + index + ", file: \"" + filename + "\", use_user_settings: true)");
         }
         public void Dispose() {
             try { if(!process.HasExited) { process.Kill(); process.WaitForExit(5000); } }

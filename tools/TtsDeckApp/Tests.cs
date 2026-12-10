@@ -97,7 +97,8 @@ class Tests {
                 {
                     string mpc=MpcExport.Export(args[1],set,Enumerable.Range(0,set.Names.Length).ToArray(),root,"","MPC integration",CancellationToken.None,Console.WriteLine);
                     var map=new JavaScriptSerializer().Deserialize<Dictionary<string,object>>(File.ReadAllText(Path.Combine(mpc,"MPC-images","face-map.json")));
-                    Check(((System.Collections.IList)map["cards"]).Count==set.Names.Length,"MPC card map count");
+                    var renderMap=new JavaScriptSerializer().Deserialize<MpcCard[]>(File.ReadAllText(Path.Combine(mpc,"render-map.json")));
+                    Check(((System.Collections.IList)map["cards"]).Count==renderMap.Length && renderMap.Sum(c=>c.back_index>=0?2:1)==set.Names.Length,"MPC paired card map count");
                     foreach(string file in Directory.GetFiles(Path.Combine(mpc,"MPC-images"),"*.png")) using(var image=Image.FromFile(file)) {
                         Check(image.Width==822 && image.Height==1122,"MPC dimensions");
                         Check(Math.Abs(image.HorizontalResolution-300)<0.1,"MPC DPI");
