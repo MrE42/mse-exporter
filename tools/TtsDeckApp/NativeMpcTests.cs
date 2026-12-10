@@ -1,0 +1,29 @@
+using System;
+using System.Drawing;
+using System.IO;
+using System.Threading;
+using TtsDeckApp;
+static class NativeMpcTests {
+ static void Check(bool ok,string msg) {if(!ok)throw new Exception(msg);}
+ static MpcImage Solid(int w,int h,byte r,byte g,byte b) {
+  var im=new MpcImage(w,h);for(int i=0;i<im.Pixels.Length;i+=4){im.Pixels[i]=b;im.Pixels[i+1]=g;im.Pixels[i+2]=r;im.Pixels[i+3]=255;}return im;
+ }
+ public static void Run(string root) {
+  var card=Solid(150,210,90,40,120);
+  for(int y=0;y<5;y++)for(int x=0;x<5-y;x++)for(int c=0;c<3;c++)card.Pixels[(y*150+x)*4+c]=255;
+  card.Save(Path.Combine(root,"native-source.png"));
+  var prepared=card.Prepare(CancellationToken.None);prepared.Save(Path.Combine(root,"native-mpc.png"));
+  Check(prepared.Width==822 && prepared.Height==1122,"MPC size");
+  Check(prepared.Pixels[2]==90 && prepared.Pixels[0]==120,"White corner removal / RGB order");
+  for(int y=0;y<1122;y++)for(int x=0;x<36;x++)for(int c=0;c<3;c++)Check(prepared.Pixels[(y*822+x)*4+c]==prepared.Pixels[(y*822+36)*4+c],"Replicated bleed");
+  using(var bitmap=new Bitmap(Path.Combine(root,"native-mpc.png")))Check(Math.Abs(bitmap.HorizontalResolution-300)<0.1,"300 DPI");
+  var land=Solid(210,150,255,0,0);for(int y=0;y<150;y++)for(int x=105;x<210;x++){int p=(y*210+x)*4;land.Pixels[p]=255;land.Pixels[p+2]=0;}
+  land=land.Prepare(CancellationToken.None);Check(land.Pixels[(100*822+400)*4]==255 && land.Pixels[(1000*822+400)*4+2]==255,"Landscape CCW rotation");
+  var pair=new MpcImage(310,210);var left=Solid(150,210,255,0,0);var right=Solid(150,210,0,0,255);
+  for(int y=0;y<210;y++){Buffer.BlockCopy(left.Pixels,y*600,pair.Pixels,y*1240,600);Buffer.BlockCopy(right.Pixels,y*600,pair.Pixels,y*1240+640,600);}
+  var faces=pair.Faces();Check(faces.Length==2 && faces[0].Width==150 && faces[1].Pixels[0]==255,"Linked alpha faces");
+  bool bad=false;try{Solid(100,100,0,0,0).Prepare(CancellationToken.None);}catch(ArgumentException){bad=true;}Check(bad,"Aspect ratio rejection");
+  bool cancelled=false;try{card.Prepare(new CancellationToken(true));}catch(OperationCanceledException){cancelled=true;}Check(cancelled,"MPC cancellation");
+  Console.WriteLine("PASS: native MPC corner removal, RGB, bleed, dimensions/DPI, landscape rotation, linked faces, invalid aspect and cancellation.");
+ }
+}

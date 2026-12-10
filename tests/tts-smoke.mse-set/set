@@ -1,0 +1,14 @@
+mse version: 2.0.0
+game: magic
+stylesheet: m15
+set info:
+	title: TTS Export Smoke Test
+card:
+	name: First Card
+	rule text: First card in set order.
+card:
+	name: First Card
+	rule text: Duplicate name, different render.
+card:
+	name: Last Card
+	rule text: Last card in set order.

@@ -1,0 +1,38 @@
+name: Windows build and release
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+      - name: Test
+        shell: powershell
+        run: .\tools\TtsDeckApp\test.ps1
+      - name: Package
+        shell: powershell
+        run: .\package.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MSE-Exporter-windows
+          path: |
+            dist/MSE-Exporter-*-windows.zip
+            dist/MSE-Exporter-*-windows.zip.sha256
+      - name: Publish tagged release
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: powershell
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $version = (Get-Content VERSION -Raw).Trim()
+          if ($env:GITHUB_REF_NAME -ne "v$version") { throw 'Tag must match VERSION' }
+          gh release create $env:GITHUB_REF_NAME "dist/MSE-Exporter-$version-windows.zip" "dist/MSE-Exporter-$version-windows.zip.sha256" --verify-tag --title "MSE Exporter $version" --notes-file RELEASE_NOTES.md
+          if ($LASTEXITCODE -ne 0) { throw 'Release failed' }

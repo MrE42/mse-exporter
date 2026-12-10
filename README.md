@@ -1,0 +1,48 @@
+# MSE Exporter
+
+A standalone Windows app that exports saved Magic Set Editor sets to Tabletop Simulator decks or MPC print images. Both exporters run in C#: **no Python, Pillow, browser, or MSE modification required**.
+
+## Download and use
+
+Download the Windows ZIP from [Releases](https://github.com/MrE42/mse-exporter/releases), extract it, and run `TtsDeckApp.exe`.
+
+Requirements: Windows with .NET Framework 4.8, and an existing MSE installation containing the templates and fonts used by your set. MSE and card artwork are not bundled.
+
+1. Browse to your `mse.exe` and saved `.mse-set` file.
+2. Choose an output folder, optional shared card back, and export/deck name.
+3. Load the set and select cards.
+4. Choose **Export TTS sheets** or **Export MPC images**.
+
+### Tabletop Simulator
+
+Creates card sheets up to 4096 pixels per side, a saved deck JSON, and import settings. Automatic grids maximize card resolution; the final cell is reserved for the hidden image. Card names, rules, bold stats, and type/mana-value metadata are included. An optional toggle removes decorative symbols from names and descriptions.
+
+Click **Add deck to TTS**, then open Objects > Saved Objects in TTS. The app uses your Windows Documents save location; it does not need the Steam installation path. Keep exported images in place until you upload them through TTS Cloud Manager and save the deck again for multiplayer.
+
+### MPC
+
+Creates separate **822 × 1122 RGB PNGs at 300 dpi**, including 36 pixels of bleed. The native converter cleans white rounded corners, extends edge pixels, rotates landscape cards counterclockwise with an extra inset, and splits linked faces separated by one transparent divider. Stable numbered filenames preserve duplicate names and selection order; `face-map.json` pairs fronts and backs. A linked back takes precedence over the optional shared back.
+
+Inspect your printer's preview before ordering. This app prepares images; it does not place orders or upload them.
+
+See the [user guide](tools/TtsDeckApp/README.md) for output details and limitations.
+
+## Build
+
+On Windows, from a checkout:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\TtsDeckApp\build.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\TtsDeckApp\test.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File .\package.ps1
+```
+
+The app is built with the Windows .NET Framework C# compiler. No NuGet restore or Python installation is needed. See [BUILD.md](BUILD.md) for integration tests and releases.
+
+## Source and compatibility
+
+The app invokes MSE's raw CLI against a temporary copy of the saved set. It does not install templates or modify MSE, the source set, or settings. It stops only its own background MSE worker after rendering to prevent normal shutdown from rewriting `mse.config`.
+
+MSE template/script errors can still prevent a set from loading. Use an MSE installation compatible with that set. The current version accepts packed `.mse-set` files. TTS exports do not automatically pair double-faced backs; MPC exports do split supported linked composites. Live gameplay integration is not covered by automated tests.
+
+MIT licensed. The MPC conversion originated in MrE42's supplied converter and was ported to native C#. The original algorithm is retained under `reference/` for comparison only and is never bundled or executed by the app. This project is independent of Magic Set Editor, Tabletop Simulator, MakePlayingCards, and Wizards of the Coast.

@@ -1,0 +1,10 @@
+/dist/
+/tests/standalone-output/
+.venv/
+__pycache__/
+*.pyc
+mse-path.txt
+python-path.txt
+*.user
+.vs/
+/tools/TtsDeckApp/mpc/
