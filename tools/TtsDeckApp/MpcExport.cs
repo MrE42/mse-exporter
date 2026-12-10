@@ -36,8 +36,9 @@ namespace TtsDeckApp {
                 canvas.Save(destination,ImageFormat.Png);
             }
         }
-        public static string Export(string exe,SetInfo set,int[] indices,string output,string back,string exportName,CancellationToken token,Action<string> report) {
+        public static string Export(string exe,SetInfo set,int[] indices,string output,string back,string exportName,CancellationToken token,Action<string> report,MpcAutofillOptions autofill=null) {
             if(indices.Length==0 || indices.Distinct().Count()!=indices.Length || indices.Any(i=>i<0||i>=set.Names.Length)) throw new ArgumentException("Select at least one card.");
+            if(autofill!=null)autofill.Validate();
             string title=string.IsNullOrWhiteSpace(exportName)?Path.GetFileNameWithoutExtension(set.Path):exportName.Trim();
             string folder=Path.Combine(output,"MPC-"+Engine.SafeExportName(title).Substring(4)+"-"+DateTime.Now.ToString("yyyyMMdd-HHmmss")+"-"+Guid.NewGuid().ToString("N").Substring(0,6));
             string renders=Path.Combine(folder,"renders"); Directory.CreateDirectory(renders);
@@ -81,7 +82,9 @@ namespace TtsDeckApp {
                     foreach(var entry in mappings) if(!entry.ContainsKey("back")) entry["back"]="shared-back.png";
                 }
                 File.WriteAllText(Path.Combine(images,"face-map.json"),new JavaScriptSerializer().Serialize(new {width=822,height=1122,dpi=300,bleed_pixels=36,cards=mappings}),new UTF8Encoding(false));
-                File.WriteAllText(Path.Combine(images,"README.txt"),"MPC Traditional Poker: 822 x 1122 RGB PNGs, 300 dpi, 36 px bleed.\r\nUse face-map.json to pair fronts and backs. Selecting either linked face exports the pair once.\r\nOriginal faces and a side-by-side composite are retained in renders. MSE export scale is respected.\r\nLandscape faces rotate counterclockwise with an extra inset.\r\nA shared back is used only when there is no linked back. Without one, single faces have no assigned back.\r\nInspect the printer preview before ordering. No order XML or upload is created.\r\n");
+                token.ThrowIfCancellationRequested();
+                if(autofill!=null)MpcAutofill.Write(folder,mappings,autofill);
+                File.WriteAllText(Path.Combine(images,"README.txt"),"MPC Traditional Poker: 822 x 1122 RGB PNGs, 300 dpi, 36 px bleed.\r\nUse face-map.json to pair fronts and backs. Selecting either linked face exports the pair once.\r\nOriginal faces and a side-by-side composite are retained in renders. MSE export scale is respected.\r\nLandscape faces rotate counterclockwise with an extra inset.\r\nA shared back is used only when there is no linked back. Without one, single faces have no assigned back.\r\nInspect the printer preview before ordering. No upload is performed.\r\n"+(autofill==null?"No order XML was requested.\r\n":"See order.xml and MPC-Autofill.txt in the parent folder for desktop Autofill import.\r\n"));
                 return folder;
             } catch(Exception e) {
                 File.WriteAllText(Path.Combine(folder,"INCOMPLETE.txt"),"MPC export did not finish. Do not use these images.\n"+e.Message); throw;

@@ -1,4 +1,4 @@
-﻿# MSE Exporter
+# MSE Exporter
 
 A standalone Windows app that exports saved Magic Set Editor sets to Tabletop Simulator decks or MPC print images. Both exporters run in C#: **no Python, Pillow, browser, or MSE modification required**.
 
@@ -48,3 +48,14 @@ MSE template/script errors can still prevent a set from loading. Use an MSE inst
 MIT licensed. The MPC conversion originated in MrE42's supplied converter and was ported to native C#. The original algorithm is retained under `reference/` for comparison only and is never bundled or executed by the app. This project is independent of Magic Set Editor, Tabletop Simulator, MakePlayingCards, and Wizards of the Coast.
 
 Linked TTS cards follow MTG Deluxe Table's importer: the reverse is state 2 with its own image and metadata, and both states retain the shared card back. Selecting either face includes the pair once. Landscape faces rotate counterclockwise to fill portrait cells; rotate the card on the table to read it. Use the saved deck JSON to retain states. Sheet-only import contains fronts only.
+
+
+## MPC Autofill package
+
+Check **Include MPC Autofill order**, select cardstock and foil, then click **Export MPC images**. The output folder contains `order.xml`, `MPC-images/`, and `MPC-Autofill.txt` with instructions. Each selected physical card gets one copy; linked faces share a slot. Choose a shared back for cards without a linked reverse. All-linked selections can export without a shared back. Plastic cardstock cannot use foil.
+
+Use the separate [MPC Autofill desktop tool](https://github.com/chilli-axe/mpc-autofill/releases) with the export folder as its active directory: place its executable beside `order.xml` and run it there, or launch it with `--directory` pointing to the export folder. Keep `order.xml` and `MPC-images` together when moving the package. It uses local images and does not need the community image-search website. The exporter does not install or launch Autofill. Review Autofill's completed printer project before saving or purchasing.
+
+If every card has an explicit back, Autofill may warn that no common back is specified; this is expected. Without the checkbox, images-only export still permits unassigned backs.
+
+The order follows the upstream [XML specification](https://github.com/chilli-axe/mpc-autofill/wiki/XML-Schema-Specification). XML contents, portable local paths, and linked/shared image assignments are tested, including a real MSE set; live browser upload/checkout is not tested. Per-card copy quantities are not yet supported.

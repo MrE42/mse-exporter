@@ -15,7 +15,7 @@ No Python, Pillow, NuGet packages, or MSE source changes are required.
 .\tools\TtsDeckApp\test.ps1
 ```
 
-Build output: `dist/TtsDeckApp/TtsDeckApp.exe`. Tests cover TTS grid capacity and placement, metadata/Unicode/BBCode, duplicate IDs, native MPC bleed/corners/rotation/alpha face splitting/DPI, cancellation and invalid proportions. Generated files and the UI preview go under ignored `tests/standalone-output/`.
+Build output: `dist/TtsDeckApp/TtsDeckApp.exe`. Tests cover TTS grid capacity and placement, metadata/Unicode/BBCode, duplicate IDs, native MPC bleed/corners/rotation/alpha face splitting/DPI, cancellation and invalid proportions. Autofill tests check XML escaping, slots, linked/shared backs, portable paths, settings and missing images/backs. Live browser upload/checkout is not run. Generated files and the UI preview go under ignored `tests/standalone-output/`.
 
 ## Optional MSE integration test
 
@@ -28,7 +28,7 @@ $fixture = Join-Path $env:TEMP ('mse-smoke-' + [guid]::NewGuid() + '.mse-set')
 .\tools\TtsDeckApp\test.ps1 -Mse 'C:\path\to\mse.exe' -Set $fixture
 ```
 
-This loads and renders all fixture cards through the supplied MSE, exports both formats, and verifies hashes of the source set and existing `mse.config`. It never edits the MSE installation. A set with template errors may fail independently of the exporter.
+This loads and renders all fixture cards through the supplied MSE, exports TTS, MPC images, and an MPC Autofill package, and verifies hashes of the source set and existing `mse.config`. It never edits the MSE installation. A set with template errors may fail independently of the exporter.
 
 ## Package
 
