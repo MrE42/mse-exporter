@@ -6,7 +6,7 @@ A standalone Windows app that exports saved Magic Set Editor sets to Tabletop Si
 
 Download the Windows ZIP from [Releases](https://github.com/MrE42/mse-exporter/releases), extract it, and run `TtsDeckApp.exe`.
 
-Requirements: Windows with .NET Framework 4.8, and an existing MSE installation containing the templates and fonts used by your set. MSE and card artwork are not bundled. Rendering respects MSE image-export scaling (for example, Around 300 DPI); configure that in MSE before exporting.
+You need Windows with .NET Framework 4.8 and an existing MSE installation containing the templates and fonts used by your set. TTS and 300 PPI exports follow your MSE image-export scale. For 600 PPI, the exporter sets the render scale for each face automatically.
 
 1. Browse to your `mse.exe` and saved `.mse-set` file.
 2. Choose an output folder, optional shared card back, and export/deck name.
@@ -21,11 +21,24 @@ Click **Add deck to TTS**, then open Objects > Saved Objects in TTS. The app use
 
 ### MPC
 
-Creates separate **822 × 1122 RGB PNGs at 300 dpi**, including 36 pixels of bleed. The native converter cleans white rounded corners, extends edge pixels, rotates landscape cards counterclockwise with an extra inset, and pairs explicitly linked front/back faces. Selecting either face exports the pair once, even when both are selected. Original faces and a side-by-side composite are retained in `renders`. Stable numbered filenames preserve duplicate names and selection order; `face-map.json` pairs fronts and backs. A linked back takes precedence over the optional shared back.
+Choose **MPC resolution** before exporting. Both options produce RGB PNGs for a 2.5 × 3.5 inch card after trimming.
+
+| Resolution | PNG with bleed | Bleed per edge |
+| --- | --- | --- |
+| 300 PPI (default) | 822 × 1122 | 36 px |
+| 600 PPI | 1644 × 2244 | 72 px |
+
+At 600 PPI, MSE renders each face at a minimum of 1500 × 2100 pixels in portrait or 2100 × 1500 in landscape. This improves fine text. Artwork and shared backs retain the detail of the original images.
+
+The converter cleans white rounded corners, extends edge pixels, rotates landscape cards counterclockwise with an extra inset, and pairs explicitly linked front/back faces. Selecting either face exports the pair once, even when both are selected. Original faces and a side-by-side composite are retained in `renders`. Stable numbered filenames preserve duplicate names and selection order. `face-map.json` pairs fronts and backs. A linked back takes precedence over the optional shared back.
 
 Inspect your printer's preview before ordering. This app prepares images; it does not place orders or upload them.
 
 See the [user guide](tools/TtsDeckApp/README.md) for output details and limitations.
+
+### Home printing
+
+Open the bundled `Sticker-Sheets.html` in a browser and select the numbered PNGs from `MPC-images`. Choose Letter or A4 and click **Save print PDF**. The default layout leaves ¼ inch of white space between the bleed areas for scissors. Print at **Actual size (100%)** and measure the one-inch line on plain paper before using sticker paper. The tool works offline.
 
 ## Build
 

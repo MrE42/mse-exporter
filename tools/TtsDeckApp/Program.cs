@@ -12,6 +12,7 @@ namespace TtsDeckApp {
         readonly TextBox deckName=new TextBox {Dock=DockStyle.Fill};
 
         readonly Button mpc=new Button {Text="Export MPC images",AutoSize=true};
+        readonly ComboBox resolution=new ComboBox {DropDownStyle=ComboBoxStyle.DropDownList,Width=200};
         readonly CheckBox autofill=new CheckBox {Text="Include MPC Autofill order",AutoSize=true};
         readonly ComboBox stock=new ComboBox {DropDownStyle=ComboBoxStyle.DropDownList,Width=210,Enabled=false};
         readonly CheckBox foil=new CheckBox {Text="Foil",AutoSize=true,Enabled=false};
@@ -47,13 +48,16 @@ namespace TtsDeckApp {
             layout.Controls.Add(cleanSymbols);
             stock.Items.AddRange(MpcAutofillOptions.Stocks);stock.SelectedIndex=0;
             var mpcOptions=new FlowLayoutPanel {AutoSize=true,Dock=DockStyle.Fill};
+            resolution.Items.AddRange(new object[]{"300 PPI · 822 × 1122","600 PPI · 1644 × 2244"});resolution.SelectedIndex=0;
+            mpcOptions.Controls.Add(new Label {Text="MPC resolution",AutoSize=true,Anchor=AnchorStyles.Left});
+            mpcOptions.Controls.Add(resolution);
             mpcOptions.Controls.Add(autofill);mpcOptions.Controls.Add(stock);mpcOptions.Controls.Add(foil);layout.Controls.Add(mpcOptions);
             autofill.CheckedChanged+=(s,e)=> {stock.Enabled=autofill.Checked && !busy;foil.Enabled=stock.Enabled && stock.SelectedIndex!=3;};
             stock.SelectedIndexChanged+=(s,e)=> {if(stock.SelectedIndex==3)foil.Checked=false;foil.Enabled=autofill.Checked && !busy && stock.SelectedIndex!=3;};
             grid.Items.AddRange(new object[]{"Automatic — best fit per sheet","10 columns × 7 rows","3 columns × 3 rows"}); grid.SelectedIndex=0;
             export.Text="Export TTS sheets";
             var footer=new FlowLayoutPanel {AutoSize=true,Dock=DockStyle.Fill}; footer.Controls.Add(grid); footer.Controls.Add(export); footer.Controls.Add(mpc); footer.Controls.Add(cancel); footer.Controls.Add(install); layout.Controls.Add(footer);
-            layout.Controls.Add(new Label {AutoSize=true,Dock=DockStyle.Fill,Text="TTS: linked faces use states; landscape faces rotate to fill cards. Grid and cleanup apply to TTS only.\nMPC: 822 × 1122 PNGs at 300 dpi; one copy per physical card, with linked backs.\nAutofill: choose a shared back for cards without a linked reverse."});
+            layout.Controls.Add(new Label {AutoSize=true,Dock=DockStyle.Fill,Text="TTS uses linked states. Grid and symbol cleanup apply to TTS only.\nMPC prints at 2.5 × 3.5 in plus bleed. Choose 600 PPI for finer text. Use Sticker-Sheets.html for home printing.\nFor Autofill, choose a shared back for cards without a linked reverse."});
             layout.Controls.Add(status);
             for(int i=0;i<layout.Controls.Count;i++) layout.RowStyles.Add(new RowStyle(i==cardRow ? SizeType.Percent : SizeType.AutoSize,i==cardRow ? 100 : 0));
             output.Text=Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
@@ -108,7 +112,8 @@ namespace TtsDeckApp {
                 string destination=Path.GetFullPath(output.Text), backPath=back.Text.Trim(), title=deckName.Text.Trim();
 
                 var order=autofill.Checked?new MpcAutofillOptions {Stock=(string)stock.SelectedItem,Foil=foil.Checked}:null;
-                string folder=await Task.Run(()=>MpcExport.Export(exe,info,indices,destination,backPath,title,token,Report,order),token);
+                int dpi=resolution.SelectedIndex==1?600:300;
+                string folder=await Task.Run(()=>MpcExport.Export(exe,info,indices,destination,backPath,title,token,Report,order,dpi),token);
                 exportedFolder=null; install.Enabled=false;
                 status.Text=(order==null?"MPC export complete: ":"MPC images and Autofill order ready: ")+folder;
                 System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(folder) {UseShellExecute=true});
@@ -131,13 +136,13 @@ namespace TtsDeckApp {
         async Task Run(Func<CancellationToken,Task> action) {
             if(busy)return;
             busy=true; load.Enabled=export.Enabled=mpc.Enabled=cards.Enabled=grid.Enabled=install.Enabled=cleanSymbols.Enabled=false; cancel.Enabled=true;
-            autofill.Enabled=stock.Enabled=foil.Enabled=false;
+            resolution.Enabled=autofill.Enabled=stock.Enabled=foil.Enabled=false;
             mse.ReadOnly=set.ReadOnly=output.ReadOnly=back.ReadOnly=deckName.ReadOnly=true;
             cancellation=new CancellationTokenSource();
             try {await action(cancellation.Token);}
             catch(OperationCanceledException) {status.Text="Cancelled. Any partial export is marked INCOMPLETE.";}
             catch(Exception e) {status.Text="Could not finish: "+e.Message; MessageBox.Show(this,e.Message,"Deck sheets",MessageBoxButtons.OK,MessageBoxIcon.Error);}
-            finally {cancellation.Dispose(); cancellation=null; busy=false; load.Enabled=export.Enabled=mpc.Enabled=cards.Enabled=grid.Enabled=cleanSymbols.Enabled=autofill.Enabled=true; stock.Enabled=autofill.Checked;foil.Enabled=autofill.Checked && stock.SelectedIndex!=3; install.Enabled=exportedFolder!=null; cancel.Enabled=false; mse.ReadOnly=set.ReadOnly=output.ReadOnly=back.ReadOnly=deckName.ReadOnly=false;}
+            finally {cancellation.Dispose(); cancellation=null; busy=false; load.Enabled=export.Enabled=mpc.Enabled=cards.Enabled=grid.Enabled=cleanSymbols.Enabled=resolution.Enabled=autofill.Enabled=true; stock.Enabled=autofill.Checked;foil.Enabled=autofill.Checked && stock.SelectedIndex!=3; install.Enabled=exportedFolder!=null; cancel.Enabled=false; mse.ReadOnly=set.ReadOnly=output.ReadOnly=back.ReadOnly=deckName.ReadOnly=false;}
         }
     }
     static class Program {

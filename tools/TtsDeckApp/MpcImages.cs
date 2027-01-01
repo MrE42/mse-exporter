@@ -6,6 +6,14 @@ using System.Runtime.InteropServices;
 using System.Threading;
 
 namespace TtsDeckApp {
+    public sealed class PrintSize {
+        public readonly int Dpi, Scale, Width, Height, Bleed;
+        public PrintSize(int dpi) {
+            if(dpi!=300 && dpi!=600) throw new ArgumentOutOfRangeException("dpi","Choose 300 or 600 PPI.");
+            Dpi=dpi; Scale=dpi/300; Bleed=36*Scale;
+            Width=822*Scale; Height=1122*Scale;
+        }
+    }
     // Native port of the supplied prepare_mpc.py. Pixels are packed B,G,R,A.
     public sealed class MpcImage {
         public readonly int Width, Height;
@@ -20,9 +28,9 @@ namespace TtsDeckApp {
                 finally {bitmap.UnlockBits(bits);} return result;
             }
         }
-        public void Save(string file) {
+        public void Save(string file,int dpi=300) {
             using(var bitmap=new Bitmap(Width,Height,PixelFormat.Format24bppRgb)) {
-                bitmap.SetResolution(300,300);
+                bitmap.SetResolution(dpi,dpi);
                 var bits=bitmap.LockBits(new Rectangle(0,0,Width,Height),ImageLockMode.WriteOnly,PixelFormat.Format24bppRgb);
                 try {
                     byte[] row=new byte[Width*3];
@@ -103,14 +111,16 @@ namespace TtsDeckApp {
             for(int y=0;y<height;y++) {token.ThrowIfCancellationRequested();var f=vertical[y];for(int x=0;x<width;x++) {int p=(y*width+x)*4;for(int c=0;c<3;c++) {double v=0;for(int k=0;k<f.Weights.Length;k++) v+=temp.Pixels[((f.First+k)*width+x)*4+c]*f.Weights[k];result.Pixels[p+c]=Clamp(v);}result.Pixels[p+3]=255;}}
             return result;
         }
-        public MpcImage Prepare(CancellationToken token) {
+        public MpcImage Prepare(CancellationToken token,PrintSize size=null) {
+            if(size==null)size=new PrintSize(300);
             token.ThrowIfCancellationRequested(); bool landscape=Width>Height;
             var card=landscape?RotateCounterclockwise():Crop(0,0,Width,Height);
             if(Math.Abs((double)card.Width/card.Height-750.0/1050)>0.02) throw new ArgumentException("Unexpected card proportions: "+Width+" x "+Height);
-            card.FlattenWhite();card.FillCorners();int ix=landscape?17:0,iy=landscape?24:0;
-            card=card.Resize(750-2*ix,1050-2*iy,token);var result=new MpcImage(822,1122);
+            card.FlattenWhite();card.FillCorners();
+            int ix=size.Bleed+(landscape?17*size.Scale:0),iy=size.Bleed+(landscape?24*size.Scale:0);
+            card=card.Resize(size.Width-2*ix,size.Height-2*iy,token);var result=new MpcImage(size.Width,size.Height);
             for(int y=0;y<result.Height;y++) {token.ThrowIfCancellationRequested();for(int x=0;x<result.Width;x++) {
-                int sx=Math.Max(0,Math.Min(card.Width-1,x-36-ix)),sy=Math.Max(0,Math.Min(card.Height-1,y-36-iy));
+                int sx=Math.Max(0,Math.Min(card.Width-1,x-ix)),sy=Math.Max(0,Math.Min(card.Height-1,y-iy));
                 Buffer.BlockCopy(card.Pixels,(sy*card.Width+sx)*4,result.Pixels,(y*result.Width+x)*4,4);
             }} return result;
         }

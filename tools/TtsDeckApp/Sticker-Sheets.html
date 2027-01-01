@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sticker sheets · MSE Exporter</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f3ed;color:#212e30;font:16px/1.5 "Segoe UI",sans-serif}main{max-width:1080px;margin:auto;padding:5vh 26px}header{display:flex;gap:12px;align-items:center;font-weight:700;letter-spacing:1.7px;font-size:12px;color:#256d66}
+header b{width:22px;height:29px;border:2px solid;border-radius:4px;transform:rotate(10deg);box-shadow:-5px 3px #f4f3ed,-7px 5px #256d66}h1{font:normal 46px/1.1 Georgia;margin:22px 0 8px;letter-spacing:-1.5px}p{margin:0 0 16px}section{display:grid;grid-template-columns:minmax(300px,360px) 1fr;gap:32px;margin-top:28px}
+aside{background:#e1e5df;border-radius:14px;padding:24px;min-width:0}label{display:block;font-weight:600;font-size:14px;margin-bottom:16px}input,select,button{font:inherit;color:inherit}select,input[type=file]{display:block;width:100%;margin-top:5px;font-weight:400;border:1px solid #b2bdb7;background:white;border-radius:6px;padding:9px}input::file-selector-button{border:none;border-radius:4px;background:#e5efeb;color:#14594e;font-weight:600;padding:8px;cursor:pointer}input[type=checkbox]{accent-color:#12685c}button{border:0;border-radius:7px;background:#116055;color:white;font-weight:600;padding:12px 20px;cursor:pointer;width:100%}button:disabled{opacity:.45;cursor:default}
+small,output{display:block;font-size:14px;margin:10px 0;color:#485856}output{font-weight:600}#preview{display:grid;gap:22px;max-height:76vh;overflow:auto;padding:6px 12px 18px}article{background:#fff;box-shadow:0 4px 10px #172d3020;position:relative;width:100%}article div{position:absolute;overflow:hidden;outline:1px solid #a5aeaa;background:#f4f4ee}article img{position:absolute;width:109.6%;height:106.857143%;left:-4.8%;top:-3.428571%}aside strong{display:block;margin:0 12px 8px;font-size:14px}#err{color:#973a23}details{margin-top:16px;font-size:14px}summary{cursor:pointer;font-weight:600}details p{margin-top:8px}@media(max-width:760px){section{grid-template-columns:1fr}h1{font-size:36px}}
+article .bleed img{inset:0;width:100%;height:100%}
+article .bleed::after{content:"";position:absolute;inset:3.208556% 4.379562%;border:1px dashed #087973;box-shadow:0 0 0 1px #fffd;pointer-events:none}
+</style>
+<main><header><b></b>MSE EXPORTER &nbsp; / &nbsp; HOME PRINTING</header>
+<h1>Card sticker sheets</h1>
+<p>Make a printable PDF from 300 or 600 PPI MPC images. Your files stay on this computer.</p>
+<section><div>
+<label>Card images<input id="files" type="file" accept=".png" multiple></label>
+<small>Open the <b>MPC-images</b> folder and select the numbered PNGs. You can select all of them at once. The shared back is skipped.</small>
+<label><input id="backs" type="checkbox" checked> Include linked backs as separate stickers</label>
+<label>Paper<select id="paper"><option value="letter">US Letter · 8.5 × 11 in</option><option value="a4">A4 · 210 × 297 mm</option></select></label>
+<label>Finished sticker size<select id="size"><option value="full">2.5 × 3.5 in · 63.5 × 88.9 mm</option><option value="metric">63 × 88 mm</option><option value="inset">62 × 87 mm · inset on a donor card</option></select></label>
+<label>Layout<select id="rows"><option value="bleed">6 per sheet · full bleed + ¼ in gaps</option><option value="scissors">6 per sheet · ¼ in gaps, no bleed</option><option value="2">6 per sheet · touching, extra margin</option><option value="3">9 per sheet · touching, narrow margins</option></select></label>
+<small id="hint">Landscape paper. Rough-cut through the white gaps, then trim each sticker to its edge.</small>
+<button id="save" disabled>Save print PDF</button><output id="status" aria-live="polite">Choose images to get started.</output><output id="err" role="alert"></output>
+<details open><summary>Print at actual size</summary><p>Test on plain paper. Choose matching paper, 100% scale, one page per sheet and single-sided printing. Disable Fit and borderless enlargement. Check the one-inch line or measure a card before using full-sheet sticker paper. If the edges clip, try six per sheet.</p></details>
+</div><aside><strong id="caption">Sheet preview</strong><div id="preview"></div><small id="legend"></small></aside></section></main>
+<script>
+'use strict';
+function layout(paper,size,mode) {
+  const mm=72/25.4, page=paper==='a4'?[210*mm,297*mm]:[612,792];
+  const bleed=mode==='bleed',spaced=bleed||mode==='scissors',gap=spaced?18:0,rows=spaced?2:Number(mode);
+  const [pw,ph]=spaced?page.reverse():page;
+  const [w,h]=size==='full'?[180,252]:size==='metric'?[63*mm,88*mm]:[62*mm,87*mm];
+  // w and h are the finished size. Reserve room for the bleed before adding the white gap.
+  const bx=bleed?w*36/750:0,by=bleed?h*36/1050:0;
+  const outerW=w+2*bx,outerH=h+2*by;
+  return {pw,ph,w,h,bx,by,outerW,outerH,gap,rows,capacity:3*rows,
+    x:(pw-3*outerW-2*gap)/2,y:(ph-rows*outerH-(rows-1)*gap)/2};
+}
+function position(g,i) {
+  return [g.x+i%3*(g.outerW+g.gap),g.y+Math.floor(i/3)*(g.outerH+g.gap)];
+}
+function rgbPng(bytes) {
+  const v=new DataView(bytes.buffer,bytes.byteOffset,bytes.length), chunks=[];
+  if(bytes.length<33 || v.getUint32(0)!==0x89504e47 || v.getUint32(4)!==0x0d0a1a0a)throw Error('Choose a PNG in MPC-images.');
+  const width=v.getUint32(16),height=v.getUint32(20);
+  if(!((width===822 && height===1122)||(width===1644 && height===2244)) || bytes[24]!==8 || bytes[25]!==2 || bytes[28]!==0)
+    throw Error('Choose 822 × 1122 or 1644 × 2244 RGB PNGs in MPC-images.');
+  for(let i=8;i+12<=bytes.length;) {
+    const n=v.getUint32(i),type=v.getUint32(i+4);
+    if(i+12+n>bytes.length)throw Error('Incomplete PNG.');
+    if(type===0x49444154)chunks.push(bytes.subarray(i+8,i+8+n));
+    if(type===0x49454e44 && chunks.length)return {width,height,chunks};
+    i+=12+n;
+  }
+  throw Error('Incomplete PNG.');
+}
+// Embed the original PNG data. Clip only when the user requests a trimmed layout.
+async function makePdf(files,g) {
+  if(!files.length)throw Error('Select at least one card.');
+  const {pw,ph,w,h,bx,by,outerW,outerH,capacity,x,y,gap}=g, parts=[],offsets=[],enc=new TextEncoder();
+  let pos=0;
+  function add(piece){if(typeof piece==='string')piece=enc.encode(piece);parts.push(piece);pos+=piece.length}
+  function obj(i,body){offsets[i]=pos;add(i+' 0 obj\n');for(const part of body)add(part);add('\nendobj\n')}
+  const fmt=n=>String(+n.toFixed(5)), numPages=Math.ceil(files.length/capacity);
+  const firstImage=4+2*numPages;
+  add('%PDF-1.4\n%âãÏÓ\n');
+  obj(1,['<< /Type /Catalog /Pages 2 0 R /ViewerPreferences << /PrintScaling /None >> >>']);
+  obj(2,['<< /Type /Pages /Count '+numPages+' /Kids ['+Array.from({length:numPages},(_,i)=>(4+2*i)+' 0 R').join(' ')+'] >>']);
+  obj(3,['<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>']);
+  for(let p=0;p<numPages;p++){
+    const slice=files.slice(p*capacity,(p+1)*capacity), page=4+2*p;
+    let stream='',refs='';
+    const line=(a,b,c,d)=>{stream+=fmt(a)+' '+fmt(b)+' m '+fmt(c)+' '+fmt(d)+' l S\n'};
+    for(let i=0;i<slice.length;i++){
+      const id=firstImage+p*capacity+i, [left,down]=position(g,i), bottom=ph-down-outerH;
+      let data;
+      try{data=rgbPng(new Uint8Array(await slice[i].arrayBuffer()))}catch(e){throw Error(slice[i].name+' — '+e.message)}
+      const {width,height,chunks}=data;
+      obj(id,['<< /Type /XObject /Subtype /Image /Width '+width+' /Height '+height+' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /FlateDecode /DecodeParms << /Predictor 15 /Colors 3 /BitsPerComponent 8 /Columns '+width+' >> /Length '+chunks.reduce((s,c)=>s+c.length,0)+' >>\nstream\n',...chunks,'\nendstream']);
+      refs+='/I'+i+' '+id+' 0 R ';
+      const clip=bx?'':[left,bottom,w,h].map(fmt).join(' ')+' re W n ';
+      const matrix=bx?[outerW,0,0,outerH,left,bottom]:[w*822/750,0,0,h*1122/1050,left-w*36/750,bottom-h*36/1050];
+      stream+='q '+clip+matrix.map(fmt).join(' ')+' cm /I'+i+' Do Q\n';
+    }
+    const cols=Math.min(3,slice.length),right=x+cols*w,top=ph-y,used=Math.ceil(slice.length/3),base=top-used*outerH-(used-1)*gap;
+    stream+='0.2 G 0.35 w\n';
+    if(gap){
+      // Keep the center of each gutter clear, even after adding an independent set of trim marks.
+      for(let i=0;i<slice.length;i++){
+        const [left,down]=position(g,i);
+        for(const dx of [-1,1])for(const dy of [-1,1]){
+          const a=left+bx+(dx>0?w:0),b=ph-down-by-(dy<0?h:0);
+          const marks=()=>{
+            line(a+dx*1.5,b,a+dx*(bx+6),b);line(a,b+dy*1.5,a,b+dy*(by+6));
+          };
+          // White underlay keeps each tick visible on black edges. All ink stays outside trim.
+          if(bx){stream+='q 1 G 1.2 w\n';marks();stream+='Q\n'}
+          marks();
+        }
+      }
+    }else{
+      for(let i=0;i<=used;i++){const z=top-i*h;line(x-10,z,x-2,z);line(right+2,z,right+10,z)}
+      for(let i=0;i<=cols;i++){const z=x+i*w;line(z,top+2,z,top+10);line(z,base-2,z,base-10)}
+    }
+    if(bx){
+      // The side margin has room for a scale check even with two full rows on A4.
+      stream+='q 0 1 -1 0 '+fmt(x/2)+' '+fmt(y+by)+' cm\n';
+      line(0,0,72,0);line(0,-3,0,3);line(72,-3,72,3);
+      stream+='0.24 g BT /F 8 Tf 80 -3 Td (1 inch at 100%   /   Trim at marks   /   Sheet '+(p+1)+' of '+numPages+') Tj ET Q\n';
+    }else if(base>48 || gap){
+      const b=gap?Math.max(23,base-17):base-25;line(x,b,x+72,b);line(x,b-3,x,b+3);line(x+72,b-3,x+72,b+3);
+      stream+='0.24 g BT /F 8 Tf '+fmt(x+80)+' '+fmt(b-3)+' Td (1 inch at 100%   /   '+slice.length+' stickers   /   Sheet '+(p+1)+' of '+numPages+') Tj ET\n';
+    }
+    obj(page,['<< /Type /Page /Parent 2 0 R /MediaBox [0 0 '+fmt(pw)+' '+fmt(ph)+'] /Resources << /XObject << '+refs+'>> /Font << /F 3 0 R >> >> /Contents '+(page+1)+' 0 R >>']);
+    obj(page+1,['<< /Length '+enc.encode(stream).length+' >>\nstream\n'+stream+'endstream']);
+  }
+  const xref=pos;
+  add('xref\n0 '+offsets.length+'\n0000000000 65535 f \n');
+  for(let i=1;i<offsets.length;i++)add(String(offsets[i]).padStart(10,'0')+' 00000 n \n');
+  add('trailer\n<< /Size '+offsets.length+' /Root 1 0 R >>\nstartxref\n'+xref+'\n%%EOF\n');
+  return new Blob(parts,{type:'application/pdf'});
+}
+function choose(files,backs){
+  return Array.from(files).filter(f=>/^card-\d+-(front|back)\.png$/i.test(f.name) && (backs||/-front\.png$/i.test(f.name)))
+    .sort((a,b)=>parseInt(a.name.split('-')[1])-parseInt(b.name.split('-')[1])||b.name.localeCompare(a.name));
+}
+function start(){
+  const el=id=>document.getElementById(id),urls=[];
+  const settings=()=>layout(el('paper').value,el('size').value,el('rows').value);
+  const selected=()=>choose(el('files').files,el('backs').checked);
+  function update(){
+    while(urls.length)URL.revokeObjectURL(urls.pop());
+    const files=selected(),g=settings(),pages=Math.ceil(files.length/g.capacity);
+    el('hint').textContent=g.bx?'Landscape paper. Separate the stickers through the white gaps. The black edges extend past the trim marks so you can stick first and trim flush.':g.gap?'Landscape paper. Rough-cut through the white gaps, then trim each sticker to its edge.':'Portrait paper. Cards share cut lines for a straightedge or paper trimmer.';
+    el('legend').textContent=g.bx?'The dashed outline shows the finished sticker. The PDF prints only corner marks and keeps the full bleed on each edge (36 pixels at 300 PPI or 72 at 600 PPI).':'Cut marks appear in the PDF. Printer bleed is excluded from each sticker.';
+    el('err').textContent='';el('save').disabled=!files.length;
+    el('status').textContent=files.length?files.length+' stickers on '+pages+(pages===1?' sheet.':' sheets.'):(el('files').files.length?'No matching card images. Select numbered fronts or include linked backs.':'Choose images to get started.');
+    const box=el('preview');box.replaceChildren();
+    for(let p=0;p<Math.max(1,pages);p++){
+      const sheet=document.createElement('article');sheet.style.aspectRatio=g.pw+' / '+g.ph;box.append(sheet);
+      const items=files.slice(p*g.capacity,(p+1)*g.capacity);
+      for(let i=0;i<(items.length||g.capacity);i++){
+        const cell=document.createElement('div');sheet.append(cell);
+        const [left,down]=position(g,i);
+        if(g.bx)cell.className='bleed';
+        Object.assign(cell.style,{width:100*g.outerW/g.pw+'%',height:100*g.outerH/g.ph+'%',left:100*left/g.pw+'%',top:100*down/g.ph+'%'});
+        if(items[i]){
+          const img=new Image();img.loading='lazy';img.alt=items[i].name;img.title=items[i].name;
+          img.src=URL.createObjectURL(items[i]);urls.push(img.src);cell.append(img);
+        }
+      }
+    }
+  }
+  document.querySelectorAll('input,select').forEach(c=>c.onchange=update);
+  el('save').onclick=async()=>{
+    el('err').textContent='';el('save').disabled=true;
+    const controls=document.querySelectorAll('input,select');controls.forEach(c=>c.disabled=true);
+    try{
+      const url=URL.createObjectURL(await makePdf(selected(),settings()));
+      const a=document.createElement('a');a.href=url;a.download='Card-stickers-'+el('paper').value+(settings().bx?'-bleed':settings().gap?'-scissors':'')+'.pdf';a.click();
+      setTimeout(()=>URL.revokeObjectURL(url),60000);
+    }catch(e){el('err').textContent=e.message}
+    finally{controls.forEach(c=>c.disabled=false);el('save').disabled=false}
+  };
+  update();
+}
+if(typeof document!=='undefined')start();
+</script></html>

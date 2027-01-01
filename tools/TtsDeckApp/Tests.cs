@@ -124,9 +124,18 @@ class Tests {
                     Console.WriteLine("PASS: real native MPC export, face mapping, print dimensions/DPI and unchanged source/config. Output: "+mpc);
                 }
                 {
-                    string autofill=MpcExport.Export(args[1],set,Enumerable.Range(0,set.Names.Length).ToArray(),root,blue,"Autofill integration",CancellationToken.None,Console.WriteLine,new MpcAutofillOptions());
+                    string autofill=MpcExport.Export(args[1],set,Enumerable.Range(0,set.Names.Length).ToArray(),root,blue,"Autofill integration",CancellationToken.None,Console.WriteLine,new MpcAutofillOptions(),600);
                     var renderMap=new JavaScriptSerializer().Deserialize<MpcCard[]>(File.ReadAllText(Path.Combine(autofill,"render-map.json")));
                     AutofillTests.Verify(autofill,renderMap.Length);
+                    foreach(var card in renderMap) foreach(var face in new[]{card.front_render,card.back_render}.Where(f=>f!=null)) {
+                        using(var raw=Image.FromFile(Path.Combine(autofill,"renders",face)))
+                            Check(Math.Min(raw.Width,raw.Height)>=1500 && Math.Max(raw.Width,raw.Height)>=2100,"MSE did not render at 600 PPI: "+face);
+                    }
+                    string images=Path.Combine(autofill,"MPC-images");
+                    var map=new JavaScriptSerializer().Deserialize<Dictionary<string,object>>(File.ReadAllText(Path.Combine(images,"face-map.json")));
+                    Check((int)map["dpi"]==600 && (int)map["bleed_pixels"]==72 && (int)map["width"]==1644 && (int)map["height"]==2244,"Incorrect high resolution face map");
+                    foreach(var file in Directory.GetFiles(images,"*.png"))using(var image=Image.FromFile(file))
+                        Check(image.Width==1644 && image.Height==2244 && Math.Abs(image.HorizontalResolution-600)<0.1,"Wrong 600 PPI output: "+file);
                     Check(Engine.Hash(args[2])==original && (File.Exists(config)?Engine.Hash(config):null)==before,"Autofill changed source or config");
                     Console.WriteLine("PASS: real MPC Autofill export with linked backs and unchanged source/config. Output: "+autofill);
                 }

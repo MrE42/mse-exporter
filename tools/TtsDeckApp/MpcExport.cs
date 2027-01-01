@@ -36,7 +36,8 @@ namespace TtsDeckApp {
                 canvas.Save(destination,ImageFormat.Png);
             }
         }
-        public static string Export(string exe,SetInfo set,int[] indices,string output,string back,string exportName,CancellationToken token,Action<string> report,MpcAutofillOptions autofill=null) {
+        public static string Export(string exe,SetInfo set,int[] indices,string output,string back,string exportName,CancellationToken token,Action<string> report,MpcAutofillOptions autofill=null,int dpi=300) {
+            var size=new PrintSize(dpi);
             if(indices.Length==0 || indices.Distinct().Count()!=indices.Length || indices.Any(i=>i<0||i>=set.Names.Length)) throw new ArgumentException("Select at least one card.");
             if(autofill!=null)autofill.Validate();
             string title=string.IsNullOrWhiteSpace(exportName)?Path.GetFileNameWithoutExtension(set.Path):exportName.Trim();
@@ -53,9 +54,9 @@ namespace TtsDeckApp {
                     manifest=Plan(set,indices,renderer.LinkedFace);
                     for(int n=0;n<manifest.Length;n++) {
                         var card=manifest[n];report("Rendering MPC card "+(n+1)+" / "+manifest.Length+": "+card.name);
-                        renderer.Render(card.index,card.front_render);
+                        renderer.Render(card.index,card.front_render,dpi==600);
                         if(card.back_index>=0) {
-                            renderer.Render(card.back_index,card.back_render);
+                            renderer.Render(card.back_index,card.back_render,dpi==600);
                             Composite(Path.Combine(renders,card.front_render),Path.Combine(renders,card.back_render),Path.Combine(renders,card.file));
                         }
                     }
@@ -73,18 +74,25 @@ namespace TtsDeckApp {
                     if(card.back_index>=0){entry["back_source_index"]=card.back_index;entry["back_name"]=card.back_name;}
                     for(int f=0;f<faces.Length;f++) {
                         string side=f==0?"front":"back",filename="card-"+(n+1).ToString("D6")+"-"+side+".png";
-                        faces[f].Prepare(token).Save(Path.Combine(images,filename));entry[side]=filename;
+                        var face=faces[f];
+                        if(dpi==600 && (Math.Min(face.Width,face.Height)<1500 || Math.Max(face.Width,face.Height)<2100))
+                            throw new IOException("MSE rendered "+card.name+" ("+side+") at "+face.Width+" × "+face.Height+". This template needs at least 1500 × 2100 pixels for 600 PPI. Try 300 PPI.");
+                        face.Prepare(token,size).Save(Path.Combine(images,filename),dpi);entry[side]=filename;
                     }
                     mappings.Add(entry);
                 }
                 if(!string.IsNullOrWhiteSpace(back)) {
-                    MpcImage.Load(back).Prepare(token).Save(Path.Combine(images,"shared-back.png"));
+                    MpcImage.Load(back).Prepare(token,size).Save(Path.Combine(images,"shared-back.png"),dpi);
                     foreach(var entry in mappings) if(!entry.ContainsKey("back")) entry["back"]="shared-back.png";
                 }
-                File.WriteAllText(Path.Combine(images,"face-map.json"),new JavaScriptSerializer().Serialize(new {width=822,height=1122,dpi=300,bleed_pixels=36,cards=mappings}),new UTF8Encoding(false));
+                File.WriteAllText(Path.Combine(images,"face-map.json"),new JavaScriptSerializer().Serialize(new {width=size.Width,height=size.Height,dpi=dpi,bleed_pixels=size.Bleed,cards=mappings}),new UTF8Encoding(false));
                 token.ThrowIfCancellationRequested();
                 if(autofill!=null)MpcAutofill.Write(folder,mappings,autofill);
-                File.WriteAllText(Path.Combine(images,"README.txt"),"MPC Traditional Poker: 822 x 1122 RGB PNGs, 300 dpi, 36 px bleed.\r\nUse face-map.json to pair fronts and backs. Selecting either linked face exports the pair once.\r\nOriginal faces and a side-by-side composite are retained in renders. MSE export scale is respected.\r\nLandscape faces rotate counterclockwise with an extra inset.\r\nA shared back is used only when there is no linked back. Without one, single faces have no assigned back.\r\nInspect the printer preview before ordering. No upload is performed.\r\n"+(autofill==null?"No order XML was requested.\r\n":"See order.xml and MPC-Autofill.txt in the parent folder for desktop Autofill import.\r\n"));
+                File.WriteAllText(Path.Combine(images,"README.txt"),"MPC Traditional Poker — "+size.Width+" x "+size.Height+" RGB PNGs, "+dpi+" PPI, "+size.Bleed+" px bleed per edge.\r\n"+
+                    "Finished size is 2.5 x 3.5 inches. For home printing, open Sticker-Sheets.html from the exporter folder and select these numbered PNGs. Print the PDF at actual size.\r\n"+
+                    "Use face-map.json to pair fronts and backs. Selecting either linked face exports the pair once.\r\nOriginal faces and a side-by-side composite are retained in renders. "+
+                    (dpi==600?"MSE rendered each face at high resolution. Raster artwork and shared backs retain their original level of detail.":"MSE export scale is respected.")+
+                    "\r\nLandscape faces rotate counterclockwise with an extra inset.\r\nA shared back is used only when there is no linked back. Without one, single faces have no assigned back.\r\nInspect the printer preview before ordering. No upload is performed.\r\n"+(autofill==null?"No order XML was requested.\r\n":"See order.xml and MPC-Autofill.txt in the parent folder for desktop Autofill import.\r\n"));
                 return folder;
             } catch(Exception e) {
                 File.WriteAllText(Path.Combine(folder,"INCOMPLETE.txt"),"MPC export did not finish. Do not use these images.\n"+e.Message); throw;

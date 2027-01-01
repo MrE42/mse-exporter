@@ -73,9 +73,14 @@ The **Export MPC images** button runs the supplied conversion algorithm ported t
 
 1. Load a saved set, select cards, and choose an output folder and export name.
 2. Optionally select a shared back. Leave it blank to leave backs unassigned.
-3. Click **Export MPC images**. Open `MPC-images` in the resulting folder.
+3. Choose **MPC resolution** and click **Export MPC images**. Open `MPC-images` in the resulting folder.
 
-Outputs are individual 822 × 1122 RGB PNGs at 300 dpi, including 36 px bleed.
+**300 PPI** (default) produces 822 × 1122 RGB PNGs with 36 px of bleed on each edge.
+It uses your MSE image export scale, as does TTS.
+**600 PPI** produces 1644 × 2244 RGB PNGs with 72 px of bleed on each edge.
+MSE renders each face at high resolution for sharper text. Artwork and shared backs
+remain limited by the original images. Both sizes trim to 2.5 × 3.5 inches.
+
 The converter cleans white corner fringes, rotates landscape faces counterclockwise
 with an extra inset, and pairs explicitly linked front/back faces. Selecting either face includes the pair once. Original faces and a side-by-side composite are retained in `renders`.
 `face-map.json` lists the set index, card name, front file and back file when present.
@@ -83,6 +88,15 @@ A linked back takes priority over a shared back. Duplicate names remain separate
 The `renders` folder retains the original MSE exports. Grid and symbol-cleanup
 controls affect TTS only. No upload is made. Inspect the printer preview.
 Errors and cancellation leave an `INCOMPLETE.txt` marker; do not use that export.
+
+## Home printing on sticker paper
+
+1. Open `Sticker-Sheets.html` beside the app in a browser. It runs offline.
+2. Select the numbered PNGs in `MPC-images`. Uncheck **Include linked backs as separate stickers** for fronts only. The shared back is skipped.
+3. Choose your paper and finished size. For scissors, leave **6 per sheet · full bleed + ¼ in gaps** selected. Click **Save print PDF**.
+4. Print a plain-paper test at **Actual size (100%)**, single-sided, with Fit and borderless enlargement disabled. Measure the one-inch line before using sticker paper.
+5. Cut through the white gaps to separate the stickers, then trim to the crop marks.
+
 ## Build and checks
 
 Run `powershell -File tools/TtsDeckApp/build.ps1` from the repo root.

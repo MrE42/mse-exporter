@@ -28,7 +28,7 @@ $fixture = Join-Path $env:TEMP ('mse-smoke-' + [guid]::NewGuid() + '.mse-set')
 .\tools\TtsDeckApp\test.ps1 -Mse 'C:\path\to\mse.exe' -Set $fixture
 ```
 
-This loads and renders all fixture cards through the supplied MSE, exports TTS, MPC images, and an MPC Autofill package, and verifies hashes of the source set and existing `mse.config`. It never edits the MSE installation. A set with template errors may fail independently of the exporter.
+This renders all fixture cards through the supplied MSE and exports TTS, 300 PPI MPC images and a 600 PPI MPC Autofill package. It checks the raw high-resolution faces, output dimensions, bleed metadata and hashes of the source set and existing `mse.config`. It never edits the MSE installation. A set with template errors may fail independently of the exporter.
 
 ## Package
 
@@ -36,7 +36,7 @@ This loads and renders all fixture cards through the supplied MSE, exports TTS, 
 .\package.ps1
 ```
 
-Builds into a fresh staging folder and writes `dist/MSE-Exporter-<version>-windows.zip` and its SHA-256 file. The ZIP contains only the executable, user guide, license, and version. Personal config files, MSE binaries, Python reference code, artwork, sets, and test outputs are excluded.
+Builds into a fresh staging folder and writes `dist/MSE-Exporter-<version>-windows.zip` and its SHA-256 file. The ZIP contains the executable, offline `Sticker-Sheets.html` tool, user guide, license, and version. Personal config files, MSE binaries, Python reference code, artwork, sets, and test outputs are excluded.
 
 ## GitHub releases
 

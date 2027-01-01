@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
@@ -70,11 +71,23 @@ namespace TtsDeckApp {
             string value=Command("linked := "+function+"(set.cards."+index+"); if linked == nil then -1 else position(of: linked, in: set.cards)").Trim();
             return int.Parse(value);
         }
-        public void Render(int index, string filename) {
+        public void Render(int index, string filename, bool highResolution=false) {
             // Only an internally generated basename is interpolated into MSE script.
             if(filename != Path.GetFileName(filename) || filename.Any(c => !char.IsLetterOrDigit(c) && c!='-' && c!='.'))
                 throw new ArgumentException("Invalid render filename.");
-            Command("write_image_file(set.cards." + index + ", file: \"" + filename + "\", use_user_settings: true)");
+            string card="set.cards."+index,settings="use_user_settings: true";
+            if(highResolution) {
+                // Templates can have different native dimensions even within one linked pair.
+                // Round zoom up so neither side will need enlarging after MSE rasterizes text.
+                string style="get_card_stylesheet("+card+").";
+                double width=double.Parse(Command(style+"card_width"),CultureInfo.InvariantCulture);
+                double height=double.Parse(Command(style+"card_height"),CultureInfo.InvariantCulture);
+                double zoom=Math.Ceiling(100*Math.Max(1500/Math.Min(width,height),2100/Math.Max(width,height)));
+                if(!(width>0 && height>0 && zoom>0) || double.IsInfinity(zoom))
+                    throw new IOException("MSE reported invalid template dimensions for the 600 PPI render.");
+                settings="zoom: "+zoom.ToString(CultureInfo.InvariantCulture)+", angle: 0, bleed: 0, dfc: false";
+            }
+            Command("write_image_file("+card+", file: \""+filename+"\", "+settings+")");
         }
         public void Dispose() {
             try { if(!process.HasExited) { process.Kill(); process.WaitForExit(5000); } }

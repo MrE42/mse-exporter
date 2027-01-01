@@ -24,6 +24,17 @@ static class NativeMpcTests {
   Check(prepared.Pixels[2]==90 && prepared.Pixels[0]==120,"White corner removal / RGB order");
   for(int y=0;y<1122;y++)for(int x=0;x<36;x++)for(int c=0;c<3;c++)Check(prepared.Pixels[(y*822+x)*4+c]==prepared.Pixels[(y*822+36)*4+c],"Replicated bleed");
   using(var bitmap=new Bitmap(Path.Combine(root,"native-mpc.png")))Check(Math.Abs(bitmap.HorizontalResolution-300)<0.1,"300 DPI");
+  // A one-pixel stripe next to the trim edge would disappear in a 300 PPI intermediate.
+  var fine=Solid(1500,2100,90,40,120);
+  for(int y=0;y<2100;y++)fine.Pixels[(y*1500+1)*4]=255;
+  var hi=fine.Prepare(CancellationToken.None,new PrintSize(600));
+  Check(hi.Width==1644 && hi.Height==2244,"600 PPI size");
+  int mid=1122*1644;
+  for(int x=0;x<=72;x++)Check(hi.Pixels[(mid+x)*4]==120,"600 PPI bleed extends to the trim edge");
+  Check(hi.Pixels[(mid+73)*4]==255 && hi.Pixels[(mid+74)*4]==120,"Native one-pixel detail lost at 600 PPI");
+  string highFile=Path.Combine(root,"native-mpc-600.png");hi.Save(highFile,600);
+  using(var bitmap=new Bitmap(highFile))Check(Math.Abs(bitmap.HorizontalResolution-600)<0.1 && Math.Abs(bitmap.VerticalResolution-600)<0.1,"600 PPI PNG metadata");
+  Console.WriteLine("PASS: 600 PPI print dimensions, bleed, single-pixel detail and resolution metadata.");
   var land=Solid(210,150,255,0,0);for(int y=0;y<150;y++)for(int x=105;x<210;x++){int p=(y*210+x)*4;land.Pixels[p]=255;land.Pixels[p+2]=0;}
   string landscapeFile=Path.Combine(root,"landscape.png"),portraitFile=Path.Combine(root,"portrait.png");land.Save(landscapeFile);
   Check(Engine.NormalizeFace(landscapeFile,portraitFile),"Landscape classification");
